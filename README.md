@@ -1,3 +1,69 @@
+# CT Recruiting – Collection with color variants
+
+Skills test: a collection template that shows every color variation of a product as its own product card on the collection page.
+
+- **Base theme:** Dawn 15.2.0
+- **Template:** `collection.with-variants.liquid`
+- **Reference pages:** [Standard collection](https://ctrecruiting.myshopify.com/collections/standard) · [Collection with color variations](https://ctrecruiting.myshopify.com/collections/show-color-variations)
+
+## Result
+
+| Standard template (`collection.json`) | Color variants template (`collection.with-variants.liquid`) |
+| --- | --- |
+| 1 card: **WOMENS LONG CARDIGAN** | 4 cards: **WOMENS LONG CARDIGAN - White / Green / Blue / Red** |
+| Product image, price range, links to the product | Each color's own image and price, links to `/collections/<collection>/products/<product>?variant=<id>` so the product page opens with that color selected |
+
+## Files
+
+| File | Status | Purpose |
+| --- | --- | --- |
+| `templates/collection.with-variants.liquid` | New | The alternate collection template. Renders the standard `main-collection-banner` section followed by the new grid section. |
+| `sections/main-collection-variants-grid.liquid` | New | Collection product grid that splits each product into one card per color. Keeps Dawn's filtering, sorting, pagination and the Section Rendering API behavior used by `facets.js`. |
+| `snippets/card-product-variant.liquid` | New | Product card for a single variant (image, "Title - Color" heading, variant price, sold out / sale badges, variant URL). Uses Dawn's existing card markup and CSS classes, so it matches the standard cards. |
+| `snippets/price.liquid` | Modified | Accepts an optional `variant` parameter so a card can show a specific variant's price. Existing callers are unaffected. |
+
+## How it works
+
+1. The section paginates `collection.products` as usual.
+2. For each product it finds the color option by matching `product.options_with_values` against the **Color option name** setting (default `Color`, case-insensitive).
+3. It loops once through `product.variants`. The first variant found for each color value becomes that color's card. Colors that already have a card are skipped by keeping a `|`-delimited list of the colors rendered so far.
+4. Each card uses:
+   - **Image:** `variant.featured_media`, falling back to the product's featured media.
+   - **Title:** `product.title - <color>`.
+   - **Price and badges:** the variant's own price, compare-at price and availability.
+   - **URL:** `product.url | within: collection` plus `?variant=<variant.id>`.
+5. **Color filters:** when a color filter (`filter.v.option.color`) is active, only cards for the selected colors are shown. Without this, a product would match the filter but still list all of its colors.
+6. **Products without a color option** render as a single card using `selected_or_first_available_variant`.
+
+### Section settings
+
+Everything from Dawn's product grid is kept (products per page, desktop/mobile columns, color scheme, image ratio, image shape, show vendor, filtering, filter layout, sorting, padding), plus:
+
+- **Color option name**: which product option is used to split products into cards.
+
+Dropped from Dawn's grid because they don't apply to a single-color card: quick add, secondary image on hover, product rating.
+
+## Setup
+
+1. **Import products:** Shopify admin → **Products → Import** → upload the sample CSV.
+2. **Run or upload the theme:**
+   ```bash
+   shopify theme dev --store <store>.myshopify.com
+   # or
+   shopify theme push --unpublished --store <store>.myshopify.com
+   ```
+3. **Create the collections:**
+   - A collection using the default template (standard view).
+   - A collection with **Theme template → `with-variants`** selected in the collection's sidebar (color variants view).
+4. **Export for submission:** **Online Store → Themes → … → Download theme file**.
+
+## Notes
+
+- The product count in the toolbar ("N products") counts products, not cards, matching the reference page.
+- The `.github/workflows` folder from Dawn was removed from this repo. It ran Lighthouse/Theme Check CI that needs store secrets, and pushing workflow files requires a token with the `workflow` scope.
+
+---
+
 # Dawn
 
 [![Build status](https://github.com/shopify/dawn/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Shopify/dawn/actions/workflows/ci.yml?query=branch%3Amain)

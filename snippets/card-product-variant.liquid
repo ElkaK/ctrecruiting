@@ -1,0 +1,160 @@
+{% comment %}
+  Renders a product card for a single variant (e.g. one color of a product)
+
+  Accepts:
+  - card_product: {Object} Product Liquid object
+  - card_variant: {Object} Variant Liquid object whose image, price and URL the card uses
+  - card_option_value: {String} Option value appended to the product title, e.g. "Red" (optional)
+  - card_collection: {Object} Collection the card links within (optional)
+  - media_aspect_ratio: {String} "adapt", "portrait" or "square". Default is "square" (optional)
+  - image_shape: {String} Image mask to apply to the product image (optional)
+  - show_vendor: {Boolean} Show the product vendor. Default: false (optional)
+  - lazy_load: {Boolean} Image should be lazy loaded. Default: true (optional)
+  - section_id: {String} The ID of the section that contains this card
+
+  Usage:
+  {% render 'card-product-variant', card_product: product, card_variant: variant, card_option_value: 'Red', section_id: section.id %}
+{% endcomment %}
+{%- liquid
+  assign card_media = card_variant.featured_media | default: card_product.featured_media
+  assign card_style = settings.card_style
+  assign card_color_scheme = settings.card_color_scheme
+  assign badge_position = settings.badge_position
+  assign card_uid = section_id | append: '-' | append: card_variant.id
+
+  assign card_title = card_product.title
+  if card_option_value != blank
+    assign card_title = card_title | append: ' - ' | append: card_option_value
+  endif
+
+  assign card_url = card_product.url
+  if card_collection != blank
+    assign card_url = card_product.url | within: card_collection
+  endif
+  assign card_url = card_url | append: '?variant=' | append: card_variant.id
+
+  assign has_media = false
+  if card_media != blank
+    assign has_media = true
+  endif
+
+  assign has_shape = false
+  if image_shape != blank and image_shape != 'default'
+    assign has_shape = true
+  endif
+
+  assign ratio = 1
+  if has_media == true and media_aspect_ratio == 'portrait'
+    assign ratio = 0.8
+  elsif has_media == true and media_aspect_ratio == 'adapt'
+    assign ratio = card_media.aspect_ratio
+  endif
+  if ratio == 0 or ratio == null
+    assign ratio = 1
+  endif
+  assign ratio_percent = 1 | divided_by: ratio | times: 100
+
+  assign image_loading = 'lazy'
+  if lazy_load == false
+    assign image_loading = 'eager'
+  endif
+  assign image_column_width = settings.page_width | minus: 130 | divided_by: 4
+  assign image_alt = card_media.alt | default: card_title
+  assign image_sizes = '(min-width: ' | append: settings.page_width | append: 'px) ' | append: image_column_width | append:'px, (min-width: 990px) calc((100vw - 130px) / 4), (min-width: 750px) calc((100vw - 120px) / 3), calc((100vw - 35px) / 2)'
+
+  assign is_sold_out = false
+  if card_variant.available == false
+    assign is_sold_out = true
+  endif
+  assign is_on_sale = false
+  if card_variant.compare_at_price > card_variant.price and is_sold_out == false
+    assign is_on_sale = true
+  endif
+-%}
+
+{%- capture card_badge -%}
+  {%- if is_sold_out == true -%}
+    <span id="Badge-{{ card_uid }}" class="badge badge--bottom-left color-{{ settings.sold_out_badge_color_scheme }}">
+      {{- 'products.product.sold_out' | t -}}
+    </span>
+  {%- elsif is_on_sale == true -%}
+    <span id="Badge-{{ card_uid }}" class="badge badge--bottom-left color-{{ settings.sale_badge_color_scheme }}">
+      {{- 'products.product.on_sale' | t -}}
+    </span>
+  {%- endif -%}
+{%- endcapture -%}
+
+<div class="card-wrapper product-card-wrapper underline-links-hover">
+  <div
+    class="
+      card card--{{ card_style }}
+      {% if has_media == true %} card--media{% else %} card--text{% endif %}
+      {% if card_style == 'card' %} color-{{ card_color_scheme }} gradient{% endif %}
+      {% if has_shape == true %} card--shape{% endif %}
+      {% if has_media == false and card_style == 'card' %} ratio{% endif %}
+    "
+    style="--ratio-percent: {{ ratio_percent }}%;"
+  >
+    {%- unless has_media == false and card_style == 'card' -%}
+      <div
+        class="card__inner{% if card_style == 'standard' %} color-{{ card_color_scheme }} gradient{% endif %} ratio"
+        style="--ratio-percent: {{ ratio_percent }}%;"
+      >
+        {%- if has_media == true -%}
+          <div class="card__media{% if has_shape == true %} shape--{{ image_shape }} color-{{ card_color_scheme }} gradient{% endif %}">
+            <div class="media media--transparent media--hover-effect">
+              {{
+                card_media
+                | image_url: width: 1066
+                | image_tag:
+                  widths: '165, 360, 533, 720, 940, 1066',
+                  sizes: image_sizes,
+                  loading: image_loading,
+                  class: 'motion-reduce',
+                  alt: image_alt
+              }}
+            </div>
+          </div>
+        {%- endif -%}
+        <div class="card__content">
+          {%- if has_media == false -%}
+            <div class="card__information">
+              <h3 class="card__heading" id="title-{{ card_uid }}">
+                <a href="{{ card_url }}" id="StandardCardNoMediaLink-{{ card_uid }}" class="full-unstyled-link">
+                  {{ card_title | escape }}
+                </a>
+              </h3>
+            </div>
+          {%- endif -%}
+          <div class="card__badge {{ badge_position }}">{{ card_badge }}</div>
+        </div>
+      </div>
+    {%- endunless -%}
+    <div class="card__content">
+      <div class="card__information">
+        {%- unless has_media == false and card_style == 'standard' -%}
+          <h3 class="card__heading h5" id="title-{{ card_uid }}">
+            <a
+              href="{{ card_url }}"
+              id="CardLink-{{ card_uid }}"
+              class="full-unstyled-link"
+              aria-labelledby="CardLink-{{ card_uid }} Badge-{{ card_uid }}"
+            >
+              {{ card_title | escape }}
+            </a>
+          </h3>
+        {%- endunless -%}
+        <div class="card-information">
+          {%- if show_vendor == true -%}
+            <span class="visually-hidden">{{ 'accessibility.vendor' | t }}</span>
+            <div class="caption-with-letter-spacing light">{{ card_product.vendor }}</div>
+          {%- endif -%}
+          {% render 'price', product: card_product, variant: card_variant, price_class: '', show_compare_at_price: true %}
+        </div>
+      </div>
+      {%- if has_media == false and card_style == 'card' -%}
+        <div class="card__badge {{ badge_position }}">{{ card_badge }}</div>
+      {%- endif -%}
+    </div>
+  </div>
+</div>
